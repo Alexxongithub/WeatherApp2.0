@@ -24,7 +24,10 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.IOException;
+import java.text.SimpleDateFormat;
+import java.util.Date;
 import java.util.Locale;
+import java.util.TimeZone;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -33,7 +36,7 @@ import okhttp3.Request;
 import okhttp3.Response;
 
 public class MainActivity extends AppCompatActivity {
-    private TextView cityNameText, temperatureText, humidityText, windText, weatherDescription, suggestionText;
+    private TextView cityNameText, dateTimeText, temperatureText, humidityText, windText, weatherDescription, suggestionText;
     private ImageView weatherIcon;
     private EditText cityNameInput;
     private ProgressBar progressBar;
@@ -56,6 +59,7 @@ public class MainActivity extends AppCompatActivity {
         });
 
         cityNameText = findViewById(R.id.cityNameText);
+        dateTimeText = findViewById(R.id.dateTimeText);
         temperatureText = findViewById(R.id.temperatureText);
         humidityText = findViewById(R.id.humidityText);
         windText = findViewById(R.id.windText);
@@ -115,6 +119,7 @@ public class MainActivity extends AppCompatActivity {
             double temperature = main.getDouble("temp");
             int humidity = main.getInt("humidity");
             double windSpeed = jsonObject.getJSONObject("wind").getDouble("speed");
+            int timezoneOffset = jsonObject.getInt("timezone");
 
             JSONArray weatherArray = jsonObject.getJSONArray("weather");
             JSONObject weather = weatherArray.getJSONObject(0);
@@ -122,12 +127,21 @@ public class MainActivity extends AppCompatActivity {
             String iconCode = weather.getString("icon");
             String mainCondition = weather.getString("main");
 
+            // Calculate Local Time
+            long currentTimeUTC = System.currentTimeMillis();
+            long localTimeMillis = currentTimeUTC + (timezoneOffset * 1000L);
+            localTimeMillis -= TimeZone.getDefault().getOffset(currentTimeUTC);
+
+            SimpleDateFormat sdf = new SimpleDateFormat("EEEE, hh:mm a", Locale.getDefault());
+            String localTime = sdf.format(new Date(localTimeMillis));
+
             // Load icon
             String iconUrl = "https://openweathermap.org/img/wn/" + iconCode + "@2x.png";
             Glide.with(this).load(iconUrl).into(weatherIcon);
 
             // Update UI
             cityNameText.setText(jsonObject.getString("name"));
+            dateTimeText.setText(localTime);
             temperatureText.setText(String.format(Locale.getDefault(), "%.0f°C", temperature));
             humidityText.setText(String.format(Locale.getDefault(), "%d%%", humidity));
             windText.setText(String.format(Locale.getDefault(), "%.1f km/h", windSpeed));
@@ -136,7 +150,6 @@ public class MainActivity extends AppCompatActivity {
                 weatherDescription.setText(description.substring(0, 1).toUpperCase() + description.substring(1));
             }
 
-            // Update Smart Suggestion
             updateSuggestion(mainCondition, temperature);
 
         } catch (JSONException e) {
@@ -148,43 +161,17 @@ public class MainActivity extends AppCompatActivity {
     private void updateSuggestion(String condition, double temp) {
         String suggestion;
         switch (condition.toLowerCase()) {
-            case "thunderstorm":
-                suggestion = "Stay indoors! It's safer during lightning. Unplug sensitive electronics.";
-                break;
-            case "drizzle":
-            case "rain":
-                suggestion = "Don't forget your umbrella! A waterproof jacket is also a good idea.";
-                break;
-            case "snow":
-                suggestion = "Wear warm layers and boots. Watch out for slippery paths!";
-                break;
-            case "clear":
-                if (temp > 25) {
-                    suggestion = "It's a beautiful hot day! Wear sunscreen and stay hydrated.";
-                } else {
-                    suggestion = "Perfect weather for a walk or some outdoor activity!";
-                }
-                break;
-            case "clouds":
-                suggestion = "It's a bit gloomy. A light sweater might be comfortable.";
-                break;
-            case "mist":
-            case "smoke":
-            case "haze":
-            case "fog":
-                suggestion = "Visibility is low. Drive carefully and keep your lights on.";
-                break;
-            default:
-                suggestion = "Check the forecast before heading out. Have a great day!";
-                break;
+            case "thunderstorm": suggestion = "Stay indoors! It's safer during lightning."; break;
+            case "rain": suggestion = "Don't forget your umbrella!"; break;
+            case "clear": suggestion = temp > 25 ? "It's hot! Stay hydrated." : "Perfect weather for a walk!"; break;
+            case "clouds": suggestion = "It's a bit gloomy. Enjoy the shade!"; break;
+            default: suggestion = "Have a great day!"; break;
         }
         suggestionText.setText(suggestion);
     }
 
     private void showLoading(boolean isLoading) {
-        if (progressBar != null) {
-            progressBar.setVisibility(isLoading ? View.VISIBLE : View.GONE);
-        }
+        if (progressBar != null) progressBar.setVisibility(isLoading ? View.VISIBLE : View.GONE);
     }
 
     private void hideKeyboard() {
