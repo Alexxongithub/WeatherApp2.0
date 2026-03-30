@@ -198,7 +198,6 @@
                 android:scrollbars="none"
                 android:overScrollMode="never">
 
-                <!--  Java uses it to add  real forecast cards -->
                 <LinearLayout
                     android:id="@+id/forecastContainer"
                     android:layout_width="wrap_content"
